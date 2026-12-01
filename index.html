@@ -186,6 +186,8 @@
   .rb-proposer{color:var(--muted);font-size:12px;text-decoration:underline;white-space:nowrap}
   .rb-panneau{padding:0 48px 14px;display:grid;grid-template-columns:minmax(0,520px) 1fr;gap:16px;align-items:center}
   .rb-vide{color:var(--muted);font-size:14px;white-space:nowrap}
+  .rb-corriger{display:block;margin-top:8px;padding:0;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+  .rb-corriger:hover{color:var(--fg)}
   .rb-panneau[hidden]{display:none}
   .rb-panneau iframe{display:block;width:100%;border:0;border-radius:12px;background:#111}
   .rb-panneau .reco-meta{margin:0;text-align:left}
@@ -1375,9 +1377,18 @@ async function completerPochettes(liste){
           <div class="rb-droite">${choix}${DEJ_API ? `<a class="rb-proposer" href="#reco">Proposer la tienne</a>` : ""}</div>
         </div>
         <div class="rb-panneau" ${x ? "" : "hidden"}>${x ? `<div>${ecoute(x)}</div>
-          <div class="reco-meta">${x.prenom ? `La reco de <strong>${esc(x.prenom)}</strong>` : ""}${x.prenom && x.mot ? " — " : ""}${esc(x.mot || "")}</div>` : ""}</div>`;
+          <div class="reco-meta">${x.prenom ? `La reco de <strong>${esc(x.prenom)}</strong>` : ""}${x.prenom && x.mot ? " — " : ""}${esc(x.mot || "")}
+            ${DEJ_API && x.ligne && maPlateforme() === "youtube" && !idYouTube(x.lien) ? `<button type="button" class="rb-corriger" id="rbCorriger">Pas la bonne version ? Colle le bon lien YouTube</button>` : ""}</div>` : ""}</div>`;
       bar.hidden = false;
       bar.querySelectorAll(".rb-item").forEach(b => b.onclick = () => { const k = +b.dataset.k; actif = actif === k ? -1 : k; dessiner(); });
+      const cor = $("#rbCorriger");
+      if(cor) cor.onclick = async () => {
+        const l = (prompt(`Colle le lien YouTube de la bonne version de « ${x.titre || "cette reco"} » :`) || "").trim();
+        if(!l) return;
+        if(!idYouTube(l)){ alert("Ce n'est pas un lien YouTube."); return; }
+        try { d = await api(null, { action: "reco_youtube", ligne: x.ligne, lien: l, prenom: monPrenom() }); dessiner(); }
+        catch(e){ alert(e.message); }
+      };
       const sel = $("#recoPf"); if(sel) sel.onchange = () => { store.set("bl_plateforme", sel.value); dessiner(); };
       bar.querySelectorAll(".yt").forEach(b => b.onclick = () => {
         b.outerHTML = `<iframe class="yt-frame" src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
@@ -1397,7 +1408,7 @@ async function completerPochettes(liste){
       box.innerHTML = `<h2>Propose ta reco musicale</h2>
         <form class="reco-form" id="recoForm">
           <input id="recoTitre" required maxlength="120" placeholder="Ta reco : titre — artiste">
-          <input id="recoLien" type="url" placeholder="Lien Spotify ou YouTube (facultatif)">
+          <input id="recoLien" type="url" placeholder="Lien YouTube (conseillé) ou Spotify — facultatif">
           <input id="recoMot" maxlength="120" placeholder="Un petit mot (facultatif)">
           <button class="btn" type="submit">Proposer</button>
         </form>
