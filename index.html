@@ -995,7 +995,7 @@ INIT.catch(() => {});
   if(apercu){
     const auj = isoLocal(new Date());
     a = { jour: auj, heure: "11:00", actif: true, aujourdhui: null, prochain: auj, casesProchain: [new Date().getDate()],
-          participants: ["Axel", "Marine", "Salomé", "Thomas", "Guillemette", "Serena", "Charlotte", "Eva", "Lisa", "Jeanne", "Mathilde", "Florian", "Cloé", "Paloma"],
+          participants: ["Axel", "Marine", "Salomé", "Thomas", "Guillemette", "Serena", "Charlotte", "Eva", "Lisa", "Jeanne", "Mathilde", "Florian", "Cloé", "Paloma", "Patricia"],
           historique: [] };
     dessiner(false); setTimeout(recharger, 1500); return;
   }
@@ -1277,6 +1277,7 @@ function lecteur(lien, grand){
 
 // Plateformes d'écoute : chacun choisit la sienne (mémorisée dans le navigateur)
 const PLATEFORMES = {
+  youtube:    { nom: "YouTube",      hote: /(^|\.)(youtube\.com|youtu\.be)$/, cherche: q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q) },
   spotify:    { nom: "Spotify",      hote: /spotify\.com$/,      cherche: q => "https://open.spotify.com/search/" + encodeURIComponent(q) },
   apple:      { nom: "Apple Music",  hote: /music\.apple\.com$/, cherche: q => "https://music.apple.com/fr/search?term=" + encodeURIComponent(q) },
   deezer:     { nom: "Deezer",       hote: /deezer\.com$/,       cherche: q => "https://www.deezer.com/search/" + encodeURIComponent(q) },
@@ -1284,7 +1285,7 @@ const PLATEFORMES = {
   tidal:      { nom: "Tidal",        hote: /tidal\.com$/,        cherche: q => "https://tidal.com/search?q=" + encodeURIComponent(q) },
   soundcloud: { nom: "SoundCloud",   hote: /soundcloud\.com$/,   cherche: q => "https://soundcloud.com/search/sounds?q=" + encodeURIComponent(q) },
 };
-const maPlateforme = () => PLATEFORMES[store.get("bl_plateforme")] ? store.get("bl_plateforme") : "spotify";
+const maPlateforme = () => PLATEFORMES[store.get("bl_plateforme")] ? store.get("bl_plateforme") : "youtube";
 function sourceDe(lien){
   let h = ""; try { h = new URL(String(lien)).hostname.replace(/^www\./, ""); } catch(e){ return null; }
   return Object.keys(PLATEFORMES).find(k => PLATEFORMES[k].hote.test(h)) || h;
@@ -1307,7 +1308,7 @@ function lecteurYouTube(id){
 function ecoute(x){
   const pf = maPlateforme(), src = x.lien ? sourceDe(x.lien) : null;
   if(pf === "spotify" && src === "spotify") return lecteur(x.lien, false);
-  const yt = x.lien ? idYouTube(x.lien) : "";
+  const yt = (x.lien ? idYouTube(x.lien) : "") || (pf === "youtube" ? x.youtube || "" : "");
   if(yt) return lecteurYouTube(yt);
   let url = "", nom = PLATEFORMES[pf].nom;
   if(src === pf) url = x.lien;
@@ -1324,7 +1325,8 @@ function pochetteDe(x){
   const yt = x.lien ? idYouTube(x.lien) : "";
   if(yt) return `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/mqdefault.jpg`;
   const sp = spotifyId(x.lien);
-  return sp && POCHETTES[sp] || "";
+  if(sp && POCHETTES[sp]) return POCHETTES[sp];
+  return x.youtube ? `https://i.ytimg.com/vi/${encodeURIComponent(x.youtube)}/mqdefault.jpg` : "";
 }
 function spotifyId(lien){
   const m = String(lien || "").match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
