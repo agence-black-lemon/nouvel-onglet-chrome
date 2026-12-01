@@ -185,6 +185,7 @@
   .rb-droite .reco-pf{margin:0}
   .rb-proposer{color:var(--muted);font-size:12px;text-decoration:underline;white-space:nowrap}
   .rb-panneau{padding:0 48px 14px;display:grid;grid-template-columns:minmax(0,520px) 1fr;gap:16px;align-items:center}
+  .rb-vide{color:var(--muted);font-size:14px;white-space:nowrap}
   .rb-panneau[hidden]{display:none}
   .rb-panneau iframe{display:block;width:100%;border:0;border-radius:12px;background:#111}
   .rb-panneau .reco-meta{margin:0;text-align:left}
@@ -268,6 +269,22 @@
   .une-zoom{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;cursor:zoom-out;padding:20px}
   .une-zoom img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 
+  /* « It's time » et le tirage de l'Avent partagent la même ligne */
+  .duo{display:flex;gap:16px;margin:-12px 0 36px;align-items:stretch}
+  .duo > .noel,.duo > .avent{margin:0;min-width:0}
+  .duo > .noel{flex:1.7 1 0}
+  .duo > .avent{flex:1 1 0}
+  .duo:has(> .noel:not([hidden])) > .avent{grid-template-columns:1fr;align-content:center;padding:20px 22px}
+  .duo:has(> .noel:not([hidden])) .av-titre{font-size:clamp(20px,1.9vw,28px)}
+  .duo:has(> .noel:not([hidden])) .av-roue{height:150px}
+  .duo:has(> .noel:not([hidden])) .av-roue::before{top:45px}
+  .duo:has(> .noel:not([hidden])) .av-bande{top:45px}
+  .duo:has(> .avent:not([hidden])) > .noel{grid-template-columns:1fr;gap:14px;padding:56px 28px 24px}
+  .duo:has(> .avent:not([hidden])) .noel-titre{font-size:clamp(40px,4.6vw,76px)}
+  .duo:has(> .avent:not([hidden])) .noel-droite{text-align:left;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+  .duo:has(> .avent:not([hidden])) .noel-compte,.duo:has(> .avent:not([hidden])) .noel-actions{justify-content:flex-start;margin-top:0}
+  .duo:has(> .avent:not([hidden])) .noel-musique{margin-top:0;align-items:flex-start}
+  @media (max-width:1100px){ .duo{flex-direction:column} }
   /* Calendrier de l'Avent — tirage du jour */
   .avent{position:relative;overflow:hidden;margin:-12px 0 36px;border-radius:20px;border:1px solid #2a0000;
        background:linear-gradient(120deg,#1a0000 0%,#0a0a0a 55%,#000 100%);padding:22px 28px;
@@ -415,6 +432,7 @@
   <button type="button" class="une-cadre" id="uneOuvrir" aria-label="Voir en grand"><img id="uneImg" alt=""></button>
 </section>
 
+<div class="duo">
 <section class="noel" id="noel" hidden aria-label="Soirée de Noël">
   <div class="noel-flocons" id="noelFlocons"></div>
   <div class="noel-gauche" id="noelGauche">
@@ -455,6 +473,7 @@
   <div class="av-histo" id="avHisto"></div>
   <button type="button" class="av-refaire" id="avRefaire" hidden title="Refaire le tirage (admin)" aria-label="Refaire le tirage">↻</button>
 </section>
+</div>
 
 
 <main>
@@ -678,7 +697,7 @@ const NOEL = {
 // RECO MUSICALE DE SECOURS — affichée seulement les jours où l'équipe n'a proposé aucune reco
 // (les recos de l'équipe sont proposées directement sur la page). Laisser lien vide ("") pour ne rien afficher.
 const RECO = {
-  titre: "Suga Suga — Népal feat. Doum's",   // titre et artiste : permet à chacun de l'ouvrir sur sa plateforme
+  titre: "",   // titre et artiste : permet à chacun de l'ouvrir sur sa plateforme
   lien:  "",    // lien Spotify (facultatif) : affiche le lecteur pour ceux qui ont choisi Spotify
   par:   "Flo", // qui recommande
   mot:   "",    // un petit mot (facultatif)
@@ -877,11 +896,22 @@ INIT.catch(() => {});
   const heureTxt = h => h.replace(":00", "h").replace(":", "h");
   let a = null, relances = 0, minuteur = null;
 
+  function melange(l){ l = l.slice(); for(let i = l.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
   function bande(noms, gagnant, n){
-    // une longue bande de prénoms mélangés qui se termine sur le gagnant
+    // une bande de prénoms : chaque tour contient chaque participant une seule fois (ordre mélangé),
+    // sans le même prénom deux fois de suite, et elle se termine sur le gagnant
     const l = [];
-    for(let i = 0; i < n; i++) l.push(noms[Math.floor(Math.random() * noms.length)]);
-    if(gagnant) l.push(gagnant);
+    while(l.length < n){
+      let tour = melange(noms);
+      if(l.length && tour[0] === l[l.length - 1]) tour.push(tour.shift());
+      l.push(...tour);
+    }
+    l.length = n;
+    if(gagnant){
+      // le gagnant n'apparaît pas juste avant la fin, pour que l'arrêt reste une surprise
+      for(let i = Math.max(0, n - 4); i < n; i++) if(l[i] === gagnant) l[i] = noms.find(x => x !== gagnant && x !== l[i - 1] && x !== l[i + 1]) || l[i];
+      l.push(gagnant);
+    }
     return l;
   }
   function confettis(){
@@ -930,7 +960,7 @@ INIT.catch(() => {});
     }
     // pas encore de tirage aujourd'hui
     roue.classList.add("av-attente");
-    const l = bande(noms, "", 20); b.style.transition = "none"; b.style.transform = "none";
+    const l = melange(noms); b.style.transition = "none"; b.style.transform = "none";
     b.innerHTML = l.concat(l).map(n => `<div>${esc(n)}</div>`).join("");
     if(a.prochain === a.jour){
       titre.className = "av-titre"; titre.innerHTML = `Qui ouvre ${casesTxt((a.casesProchain || []).join(", "))} ?`;
@@ -1350,6 +1380,14 @@ async function completerPochettes(liste){
       bar.querySelectorAll(".yt").forEach(b => b.onclick = () => {
         b.outerHTML = `<iframe class="yt-frame" src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
       });
+    } else if(DEJ_API && d){
+      // pas de reco aujourd'hui : le bandeau invite à en proposer une
+      bar.innerHTML = `<div class="rb-ligne">
+          <span class="rb-titre"><span class="rb-eq"><i></i><i></i><i></i></span>Les recos du jour</span>
+          <div class="rb-items"><span class="rb-vide">Pas de reco aujourd'hui… la playlist n'attend que toi 🎧</span></div>
+          <div class="rb-droite"><a class="rb-proposer" href="#reco">Proposer la tienne</a></div>
+        </div>`;
+      bar.hidden = false;
     } else bar.hidden = true;
     // 2. plus bas sur la page : le formulaire pour proposer une reco
     if(!DEJ_API) return;
@@ -1384,11 +1422,15 @@ async function completerPochettes(liste){
   async function envoyer(e){
     e.preventDefault();
     const p = demanderPrenom(); if(!p) return;
+    const bouton = e.target.querySelector("button");
+    if(bouton.disabled) return;
+    bouton.disabled = true;
     $("#recoInfo").textContent = "Envoi…";
     try {
       d = await api(null, { action: "reco_add", prenom: p, titre: $("#recoTitre").value, lien: $("#recoLien").value, mot: $("#recoMot").value });
       e.target.reset(); dessiner(); $("#recoInfo").innerHTML = "C'est noté, merci ! Tu peux en proposer d'autres. " + infos();
     } catch(err){ $("#recoInfo").textContent = "Oups : " + err.message; }
+    finally { bouton.disabled = false; }
   }
   dessiner(); charger();
 })();
