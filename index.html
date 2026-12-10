@@ -271,6 +271,26 @@
   .une-zoom{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;cursor:zoom-out;padding:20px}
   .une-zoom img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 
+  /* Charte IA — rappel de signature */
+  .charte{display:flex;align-items:center;gap:18px;margin:-12px 0 24px;padding:16px 20px;border-radius:18px;
+       background:linear-gradient(90deg,rgba(255,0,0,.12),rgba(255,0,0,.02) 60%),var(--tile);border:1px solid #3a1010}
+  .charte[hidden]{display:none}
+  .charte + .duo{margin-top:0}
+  .ch-ico{font-size:28px;line-height:1}
+  .ch-txt{flex:1;min-width:0}
+  .ch-kicker{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#ff8a8a;margin-bottom:4px}
+  .ch-titre{font-size:16px;line-height:1.4}
+  .ch-titre b{font-weight:600}
+  .ch-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .ch-actions .btn{white-space:nowrap}
+  .ch-actions .btn{text-decoration:none;display:inline-block}
+  .ch-actions .btn.rouge{background:var(--red);color:#fff}
+  .ch-actions .btn:not(.rouge){background:transparent;color:var(--fg);border:1px solid #444}
+  .charte-vue{width:min(900px,94vw);height:min(1200px,90vh);padding:0;border:0;border-radius:14px;background:#111}
+  .charte-vue::backdrop{background:rgba(0,0,0,.8)}
+  .charte-vue iframe{width:100%;height:100%;border:0;display:block}
+  .charte-vue .t-close{position:absolute;top:6px;right:12px;color:#333;z-index:1}
+  @media (max-width:800px){ .charte{flex-wrap:wrap} .ch-actions{width:100%} }
   /* « It's time » et le tirage de l'Avent partagent la même ligne */
   .duo{display:flex;gap:16px;margin:-12px 0 36px;align-items:stretch}
   .duo > .noel,.duo > .avent{margin:0;min-width:0}
@@ -432,6 +452,18 @@
     <button type="button" class="t-close" id="uneFermer" aria-label="Masquer pour aujourd'hui" title="Masquer pour aujourd'hui">×</button>
   </div>
   <button type="button" class="une-cadre" id="uneOuvrir" aria-label="Voir en grand"><img id="uneImg" alt=""></button>
+</section>
+
+<section class="charte" id="charte" hidden aria-label="Charte IA">
+  <div class="ch-ico" aria-hidden="true">✍️</div>
+  <div class="ch-txt">
+    <div class="ch-kicker">Charte IA de l'agence · <span id="charteJ"></span></div>
+    <div class="ch-titre">Un lien <b>DocuSign</b> t'a été envoyé par mail pour signer la charte d'ici le <b>mardi 22 décembre</b>.</div>
+  </div>
+  <div class="ch-actions">
+    <a class="btn rouge" id="charteLire" href="#" target="_blank" rel="noopener">Lire la charte</a>
+    <button type="button" class="btn" id="charteSigne">C'est signé ✓</button>
+  </div>
 </section>
 
 <div class="duo">
@@ -680,6 +712,15 @@ const UNE = {
   legende: "Bon retour <b>Guillemette</b> ! 👶",
 };
 
+// CHARTE IA — bandeau de rappel de signature (DocuSign envoyé par mail à chacun).
+// Il s'affiche jusqu'à « jusquau » inclus ; chacun peut le masquer avec « C'est signé ».
+// lien : le PDF déposé à côté de index.html, ou un lien Google Drive réservé à l'agence.
+const CHARTE = {
+  actif: true,
+  lien: "charte-ia.pdf",
+  jusquau: "2026-12-22",
+};
+
 // SOIRÉE DE NOËL — bandeau « It's time » sous la recherche.
 // Il apparaît à partir de « afficherDes » et disparaît tout seul après « fin ». actif: false = masqué.
 // Pour le prévisualiser avant la date : ajoute #noel à la fin de l'adresse de la page.
@@ -882,6 +923,39 @@ const INIT = DEJ_API
   ? api({ action: "init", prenom: monPrenom() }).then(d => { store.set("bl_init", JSON.stringify(d)); return d; })
   : Promise.reject(new Error("pas d'API"));
 INIT.catch(() => {});
+
+// Charte IA : rappel de signature jusqu'à la date limite (masquable par chacun une fois signée)
+(function(){
+  const box = $("#charte");
+  if(!box || !CHARTE.actif) return;
+  const [a, m, j] = CHARTE.jusquau.split("-").map(Number);
+  const fin = new Date(a, m - 1, j, 23, 59, 59);
+  if(Date.now() > fin || store.get("bl_charte_signee") === "1") return;
+  const auj = new Date(); auj.setHours(0, 0, 0, 0);
+  const reste = Math.round((new Date(a, m - 1, j) - auj) / 864e5);
+  $("#charteJ").textContent = reste > 1 ? `plus que ${reste} jours` : reste === 1 ? "dernier jour demain" : "dernier jour aujourd'hui";
+  const lire = $("#charteLire");
+  lire.href = CHARTE.lien;
+  lire.onclick = e => {
+    // sur ordinateur, le PDF s'ouvre par-dessus la page ; sinon dans un nouvel onglet
+    if(innerWidth < 800 || !/\.pdf($|\?)/i.test(CHARTE.lien)) return;
+    e.preventDefault();
+    let d = $("#charteVue");
+    if(!d){
+      d = document.createElement("dialog"); d.id = "charteVue"; d.className = "charte-vue";
+      d.innerHTML = `<button type="button" class="t-close" aria-label="Fermer">×</button><iframe src="${esc(CHARTE.lien)}#view=FitH" title="Charte IA"></iframe>`;
+      d.querySelector(".t-close").onclick = () => d.close();
+      d.addEventListener("click", ev => { if(ev.target === d) d.close(); });
+      document.body.appendChild(d);
+    }
+    d.showModal();
+  };
+  $("#charteSigne").onclick = () => {
+    if(!confirm("Tu as bien signé la charte sur DocuSign ? Le rappel disparaîtra de ta page.")) return;
+    store.set("bl_charte_signee", "1"); box.hidden = true;
+  };
+  box.hidden = false;
+})();
 
 // Calendrier de l'Avent : tirage au sort du jour (fait par le script à 11h), animation « machine à sous » une fois par jour.
 // Pour le prévisualiser : ajoute #avent à la fin de l'adresse de la page (tirage factice, rien n'est enregistré).
